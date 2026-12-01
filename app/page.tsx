@@ -11,42 +11,60 @@ import {
 } from 'react'
 import { faker } from '@faker-js/faker'
 
-const items = Array.from({ length: 10_000 }, (_, i) => ({
-	id: Math.random().toString(36).slice(2),
-	text: faker.lorem.paragraphs({
-		min: 3,
-		max: 6
-	})
-}))
-
 type Key = number | string
 
-interface UseDynamicSizeListProps {
-	itemsCount: number
-	itemHeight?: (index: number) => number
-	getItemKey: (index: number) => Key
-	estimateItemHeight: (index: number) => number
-	overscan?: number
+interface UseDynamicSizeGridProps {
+	rowsCount: number
+	columnsCount: number
+	rowHeight?: (index: number) => number
+	columnWidth?: (index: number) => number
+	getRowKey: (index: number) => Key
+	getColumnKey: (index: number) => Key
+	estimateRowHeight: (index: number) => number
+	estimateColumnWidth?: (index: number) => number
+	overscanY?: number
+	overscanX?: number
 	scrollingDelay?: number
 	getScrollElement: () => HTMLElement | null
 }
 
-interface DynamicSizeListItem {
+interface DynamicSizeGridRow {
 	key: Key
 	index: number
 	offsetTop: number
 	height: number
 }
 
-const DEFAULT_OVERSCAN = 3
+interface DynamicSizeGridColumn {
+	key: Key
+	index: number
+	offsetLeft: number
+	width: number
+}
+
+const DEFAULT_OVERSCAN_Y = 3
+const DEFAULT_OVERSCAN_X = 1
 const DEFAULT_SCROLLING_DELAY = 150
 
-const validateProps = (props: UseDynamicSizeListProps) => {
-	const { itemHeight, estimateItemHeight } = props
+const validateProps = (props: UseDynamicSizeGridProps) => {
+	const { rowHeight, estimateRowHeight, columnWidth, estimateColumnWidth } =
+		props
 
-	if (!itemHeight && !estimateItemHeight) {
+	if (!columnWidth && !estimateColumnWidth) {
 		throw new Error(
-			`you must pass either "itemHeight" or "estimateItemHeight" prop`
+			`you must pass either "columnWidth" or "estimateColumnWidth" prop`
+		)
+	}
+
+	if (!rowHeight && !estimateRowHeight) {
+		throw new Error(
+			`you must pass either "itemHeight" or "estimateRowHeight" prop`
+		)
+	}
+
+	if (!rowHeight && !columnWidth) {
+		throw new Error(
+			`you must pass either "rowHeight" or "columnWidth" prop`
 		)
 	}
 }
@@ -59,23 +77,31 @@ function useLatest<T>(value: T) {
 	return valueRef
 }
 
-function useDynamicSizeList(props: UseDynamicSizeListProps) {
+function useDynamicSizeGrid(props: UseDynamicSizeGridProps) {
 	validateProps(props)
 	const {
-		itemsCount,
-		itemHeight,
-		overscan = DEFAULT_OVERSCAN,
+		rowsCount,
+		columnsCount,
+		rowHeight,
+		columnWidth,
+		overscanY = DEFAULT_OVERSCAN_Y,
+		overscanX = DEFAULT_OVERSCAN_X,
 		scrollingDelay = DEFAULT_SCROLLING_DELAY,
 		getScrollElement,
-		getItemKey,
-		estimateItemHeight
+		getRowKey,
+		getColumnKey,
+		estimateRowHeight,
+		estimateColumnWidth
 	} = props
 
 	const [scrollTop, setScrollTop] = useState(0)
+	const [scrollLeft, setScrollLeft] = useState(0)
 	const [isScrolling, setIsScrolling] = useState(false)
-	const [listHeight, setListHeight] = useState(0)
-	const [measurementCache, setMeasurementCache] = useState<
-		Record<Key, number>
+	const [gridHeight, setGridHeight] = useState(0)
+	const [gridWidth, setGridWidth] = useState(0)
+	const [rowSizeCache, setRowSizeCache] = useState<Record<Key, number>>({})
+	const [columnSizeCache, setColumnSizeCache] = useState<
+		Record<string, number>
 	>({})
 
 	useLayoutEffect(() => {
@@ -90,10 +116,15 @@ function useDynamicSizeList(props: UseDynamicSizeListProps) {
 				return
 			}
 
-			const height =
-				entry.borderBoxSize[0]?.blockSize ??
-				entry.target.getBoundingClientRect().height
-			setListHeight(height)
+			const size = entry.borderBoxSize[0]
+				? {
+						height: entry.borderBoxSize[0].blockSize,
+						width: entry.borderBoxSize[0].inlineSize
+					}
+				: entry.target.getBoundingClientRect()
+
+			setGridHeight(size.height)
+			setGridWidth(size.width)
 		})
 
 		resizeObserver.observe(scrollElement)
@@ -110,9 +141,9 @@ function useDynamicSizeList(props: UseDynamicSizeListProps) {
 		}
 
 		const handleScroll = () => {
-			const scrollTop = scrollElement.scrollTop
-
+			const { scrollTop, scrollLeft } = scrollElement
 			setScrollTop(scrollTop)
+			setScrollLeft(scrollLeft)
 		}
 
 		handleScroll()
@@ -149,86 +180,226 @@ function useDynamicSizeList(props: UseDynamicSizeListProps) {
 			}
 			scrollElement.removeEventListener('scroll', handleScroll)
 		}
-	}, [getScrollElement])
+	}, [getScrollElement, scrollingDelay])
 
-	const { virtualItems, startIndex, endIndex, totalListHeight, allRows } =
-		useMemo(() => {
-			const getItemHeight = (index: number) => {
-				if (itemHeight) {
-					return itemHeight(index)
-				}
-
-				const key = getItemKey(index)
-
-				if (typeof measurementCache[key] === 'number') {
-					return measurementCache[key]
-				}
-
-				return estimateItemHeight(index)
+	const {
+		virtualRows,
+		rowStartIndex,
+		rowEndIndex,
+		totalGridHeight,
+		allRows
+	} = useMemo(() => {
+		const getRowHeight = (index: number) => {
+			if (rowHeight) {
+				return rowHeight(index)
 			}
 
-			let startRange = scrollTop
-			let endRange = scrollTop + listHeight
+			const key = getRowKey(index)
 
-			let startIndex = -1
-			let endIndex = -1
-			let allRows: DynamicSizeListItem[] = Array(itemsCount)
-			let totalListHeight = 0
+			if (typeof rowSizeCache[key] === 'number') {
+				return rowSizeCache[key]
+			}
 
-			for (let index = 0; index < itemsCount; index++) {
-				const key = getItemKey(index)
+			return estimateRowHeight(index)
+		}
 
-				const row = {
-					key,
-					index,
-					height: getItemHeight(index),
-					offsetTop: totalListHeight
-				}
+		let startRange = scrollTop
+		let endRange = scrollTop + gridHeight
 
-				totalListHeight += row.height
-				allRows[index] = row
+		let rowStartIndex = -1
+		let rowEndIndex = -1
+		let allRows: DynamicSizeGridRow[] = Array(rowsCount)
+		let totalGridHeight = 0
 
-				if (row.height + row.offsetTop < startRange) {
-					startIndex++
-				}
+		for (let index = 0; index < rowsCount; index++) {
+			const key = getRowKey(index)
 
-				if (row.height + row.offsetTop < endRange) {
-					endIndex++
+			const row = {
+				key,
+				index,
+				height: getRowHeight(index),
+				offsetTop: totalGridHeight
+			}
+
+			totalGridHeight += row.height
+			allRows[index] = row
+
+			if (row.height + row.offsetTop < startRange) {
+				rowStartIndex++
+			}
+
+			if (row.height + row.offsetTop < endRange) {
+				rowEndIndex++
+			}
+		}
+
+		rowStartIndex = Math.max(0, rowStartIndex - overscanY)
+		rowEndIndex = Math.min(rowEndIndex + overscanY, rowsCount - 1)
+
+		const virtualRows = allRows.slice(rowStartIndex, rowEndIndex + 1)
+
+		return {
+			virtualRows,
+			rowStartIndex,
+			rowEndIndex,
+			totalGridHeight,
+			allRows
+		}
+	}, [
+		scrollTop,
+		gridHeight,
+		rowsCount,
+		overscanY,
+		rowHeight,
+		getRowKey,
+		estimateRowHeight,
+		rowSizeCache
+	])
+
+	const calculateColumnWidths = useMemo(() => {
+		if (columnWidth!) {
+			return Array.from({ length: columnsCount }, (_, index) => {
+				return columnWidth(index)
+			})
+		}
+
+		const widths = Array(columnsCount)
+
+		for (let columnIndex = 0; columnIndex < columnsCount; columnIndex++) {
+			let measuredColumnWidth = undefined
+			for (let rowIndex = 0; rowIndex < rowsCount; rowIndex++) {
+				const key = `${getRowKey(rowIndex)}-${getColumnKey(columnIndex)}`
+				const size = columnSizeCache[key]
+
+				if (typeof size === 'number') {
+					measuredColumnWidth =
+						typeof measuredColumnWidth === 'number'
+							? Math.max(measuredColumnWidth, size)
+							: size
 				}
 			}
 
-			startIndex = Math.max(0, startIndex - overscan)
-			endIndex = Math.min(endIndex + overscan, itemsCount - 1)
-
-			const virtualItems = allRows.slice(startIndex, endIndex + 1)
-
-			return {
-				virtualItems,
-				startIndex,
-				endIndex,
-				totalListHeight,
-				allRows
+			if (typeof measuredColumnWidth === 'number') {
+				widths[columnIndex] = measuredColumnWidth
+			} else {
+				widths[columnIndex] = estimateColumnWidth?.(columnIndex) ?? 0
 			}
-		}, [
-			scrollTop,
-			listHeight,
-			itemsCount,
-			overscan,
-			itemHeight,
-			getItemKey,
-			estimateItemHeight,
-			measurementCache
-		])
+		}
+
+		return widths
+	}, [
+		columnsCount,
+		rowsCount,
+		getRowKey,
+		getColumnKey,
+		estimateColumnWidth,
+		columnSizeCache,
+		columnWidth
+	])
+
+	const {
+		virtualColumns,
+		columnStartIndex,
+		columnEndIndex,
+		totalGridWidth,
+		allColumns
+	} = useMemo(() => {
+		let startRange = scrollLeft
+		let endRange = scrollLeft + gridWidth
+
+		let columnStartIndex = -1
+		let columnEndIndex = -1
+		let allColumns: DynamicSizeGridColumn[] = Array(columnsCount)
+		let totalGridWidth = 0
+
+		for (let index = 0; index < columnsCount; index++) {
+			const key = getColumnKey(index)
+
+			const column = {
+				key,
+				index,
+				width: calculateColumnWidths[index],
+				offsetLeft: totalGridWidth
+			}
+
+			totalGridWidth += column.width
+			allColumns[index] = column
+
+			if (column.width + column.offsetLeft < startRange) {
+				columnStartIndex++
+			}
+
+			if (column.width + column.offsetLeft < endRange) {
+				columnEndIndex++
+			}
+		}
+
+		columnStartIndex = Math.max(0, columnStartIndex - overscanX)
+		columnEndIndex = Math.min(columnEndIndex + overscanX, columnsCount - 1)
+
+		const virtualColumns = allColumns.slice(
+			columnStartIndex,
+			columnEndIndex + 1
+		)
+
+		return {
+			virtualColumns,
+			columnStartIndex,
+			columnEndIndex,
+			totalGridWidth,
+			allColumns
+		}
+	}, [
+		scrollLeft,
+		gridWidth,
+		rowsCount,
+		overscanX,
+		gridHeight,
+		getColumnKey,
+		columnsCount,
+		calculateColumnWidths
+	])
+
+	const previousColumnsRef = useRef(allColumns)
+
+	useLayoutEffect(() => {
+		const previousColumns = previousColumnsRef.current
+		previousColumnsRef.current = allColumns
+
+		const element = getScrollElement()
+		if (!element) return
+
+		const previousByKey = new Map(
+			previousColumns.map((column) => [column.key, column])
+		)
+		const scrollLeft = element.scrollLeft
+		let delta = 0
+
+		for (const column of allColumns) {
+			const previous = previousByKey.get(column.key)
+			if (previous && previous.offsetLeft < scrollLeft) {
+				delta += column.width - previous.width
+			}
+		}
+
+		if (delta !== 0) {
+			element.scrollBy(delta, 0)
+		}
+	}, [allColumns, getScrollElement])
 
 	const latestData = useLatest({
-		measurementCache,
-		getItemKey,
+		rowSizeCache,
+		getRowKey,
 		allRows,
 		getScrollElement,
-		scrollTop
+		scrollTop,
+		columnSizeCache,
+		getColumnKey,
+		allColumns,
+		scrollLeft
 	})
 
-	const measureElementsInner = useCallback(
+	const measureRowInner = useCallback(
 		(
 			element: Element | null,
 			resizeObserver: ResizeObserver,
@@ -254,18 +425,18 @@ function useDynamicSizeList(props: UseDynamicSizeListProps) {
 			}
 
 			const {
-				measurementCache,
-				getItemKey,
+				rowSizeCache,
+				getRowKey,
 				allRows,
 				getScrollElement,
 				scrollTop
 			} = latestData.current
-			const key = getItemKey(index)
+			const key = getRowKey(index)
 			const isResize = Boolean(entry)
 
 			resizeObserver.observe(element)
 
-			if (!isResize && typeof measurementCache[key] === 'number') {
+			if (!isResize && typeof rowSizeCache[key] === 'number') {
 				return
 			}
 
@@ -273,21 +444,21 @@ function useDynamicSizeList(props: UseDynamicSizeListProps) {
 				entry?.borderBoxSize[0].blockSize ??
 				element.getBoundingClientRect().height
 
-			if (measurementCache[key] === height) {
+			if (rowSizeCache[key] === height) {
 				return
 			}
 
 			const delta = height - allRows[index].height
-			const item = allRows[index]
+			const row = allRows[index]
 
-			if (delta !== 0 && scrollTop > item.offsetTop) {
+			if (delta !== 0 && scrollTop > row.offsetTop) {
 				const element = getScrollElement()
 				if (element) {
 					element.scrollBy(0, delta)
 				}
 			}
 
-			setMeasurementCache((cache) => ({
+			setRowSizeCache((cache) => ({
 				...cache,
 				[key]: height
 			}))
@@ -295,66 +466,175 @@ function useDynamicSizeList(props: UseDynamicSizeListProps) {
 		[]
 	)
 
-	const itemsResizeObserver = useMemo(() => {
+	const measureColumnInner = useCallback(
+		(
+			element: Element | null,
+			resizeObserver: ResizeObserver,
+			entry?: ResizeObserverEntry
+		) => {
+			if (!element) {
+				return
+			}
+
+			if (!element.isConnected) {
+				resizeObserver.unobserve(element)
+				return
+			}
+
+			const rowIndexAttribute =
+				element.getAttribute('data-row-index') || ''
+			const rowIndex = parseInt(rowIndexAttribute, 10)
+
+			const columnIndexAttribute =
+				element.getAttribute('data-column-index') || ''
+			const columnIndex = parseInt(columnIndexAttribute, 10)
+
+			if (isNaN(rowIndex) || isNaN(columnIndex)) {
+				console.error(
+					'dynamic elements must have a valid `data-row-index` and `data-column-index` attributes'
+				)
+				return
+			}
+
+			const { columnSizeCache, getColumnKey, getRowKey } =
+				latestData.current
+			const key = `${getRowKey(rowIndex)}-${getColumnKey(columnIndex)}`
+			const isResize = Boolean(entry)
+
+			resizeObserver.observe(element)
+
+			if (!isResize && typeof columnSizeCache[key] === 'number') {
+				return
+			}
+
+			const width =
+				entry?.borderBoxSize[0].inlineSize ??
+				element.getBoundingClientRect().width
+
+			if (columnSizeCache[key] === width) {
+				return
+			}
+			setColumnSizeCache((cache) => ({
+				...cache,
+				[key]: width
+			}))
+		},
+		[]
+	)
+
+	const rowsResizeObserver = useMemo(() => {
 		if (typeof ResizeObserver === 'undefined') return
 		const ro = new ResizeObserver((entries) => {
 			entries.forEach((entry) => {
-				measureElementsInner(entry.target, ro, entry)
+				measureRowInner(entry.target, ro, entry)
 			})
 		})
 
 		return ro
 	}, [latestData])
 
-	const measureElement = useCallback(
+	const measureHeight = useCallback(
 		(element: Element | null) => {
-			if (!itemsResizeObserver) return
-			measureElementsInner(element, itemsResizeObserver)
+			if (!rowsResizeObserver) return
+			measureRowInner(element, rowsResizeObserver)
 		},
-		[itemsResizeObserver]
+		[rowsResizeObserver]
+	)
+
+	const columnsResizeObserver = useMemo(() => {
+		if (typeof ResizeObserver === 'undefined') return
+		const ro = new ResizeObserver((entries) => {
+			entries.forEach((entry) => {
+				measureColumnInner(entry.target, ro, entry)
+			})
+		})
+
+		return ro
+	}, [latestData])
+
+	const measureWidth = useCallback(
+		(element: Element | null) => {
+			if (!columnsResizeObserver) return
+			measureColumnInner(element, columnsResizeObserver)
+		},
+		[columnsResizeObserver]
 	)
 
 	return {
-		virtualItems,
-		startIndex,
-		endIndex,
+		virtualRows,
+		rowStartIndex,
+		rowEndIndex,
 		isScrolling,
-		totalListHeight,
-		listHeight,
+		totalGridHeight,
+		gridHeight,
 		allRows,
-		measureElement
+		measureHeight,
+		measureWidth,
+		virtualColumns,
+		columnStartIndex,
+		columnEndIndex,
+		totalGridWidth,
+		allColumns
 	}
+}
+
+const gridSize = 100
+
+const createItems = () => {
+	return Array.from({ length: gridSize }, (_) => ({
+		id: Math.random().toString(36).slice(2),
+		columns: Array.from({ length: gridSize }, () => ({
+			id: Math.random().toString(36).slice(2),
+			text: faker.lorem.words({ min: 1, max: 4 })
+		}))
+	}))
 }
 
 const containerHeight = 600
 
 export default function Home() {
-	const [listItems, setListItems] = useState(items)
+	const [gridItems, setGridItems] = useState<ReturnType<typeof createItems>>(
+		[]
+	)
+
+	useEffect(() => {
+		setGridItems(createItems())
+	}, [])
 	const scrollRef = useRef<HTMLDivElement | null>(null)
 
-	const { virtualItems, totalListHeight, measureElement } =
-		useDynamicSizeList({
-			itemsCount: listItems.length,
-			// itemHeight: () => 40 + Math.round(10 * Math.random()),
-			getScrollElement: useCallback(() => scrollRef.current, []),
-			getItemKey: useCallback(
-				(index) => listItems[index].id,
-				[listItems]
-			),
-			estimateItemHeight: useCallback(() => 16, [])
+	const {
+		virtualRows,
+		totalGridHeight,
+		measureWidth,
+		totalGridWidth,
+		virtualColumns
+	} = useDynamicSizeGrid({
+		rowsCount: gridItems.length,
+		columnsCount: gridSize,
+		rowHeight: useCallback(() => 30, []),
+		estimateColumnWidth: useCallback(() => 200, []),
+		getColumnKey: useCallback((index) => index, []),
+		getScrollElement: useCallback(() => scrollRef.current, []),
+		getRowKey: useCallback((index) => gridItems[index].id, [gridItems]),
+		estimateRowHeight: useCallback(() => 16, [])
+	})
+
+	const reverseGrid = () => {
+		setGridItems((items) => {
+			return items
+				.map((item) => ({
+					...item,
+					columns: item.columns.slice().reverse()
+				}))
+				.reverse()
 		})
+	}
 
 	return (
 		<div style={{ padding: '0 12px' }}>
 			<h1>Virtualized List</h1>
 			<div style={{ marginBottom: 12 }}>
-				<button
-					onClick={() =>
-						setListItems((items) => items.slice().reverse())
-					}
-				>
-					Reverse List
-				</button>
+				<button onClick={reverseGrid}>Reverse List</button>
 			</div>
 			<div
 				style={{
@@ -365,22 +645,46 @@ export default function Home() {
 				}}
 				ref={scrollRef}
 			>
-				<div style={{ height: totalListHeight }}>
-					{virtualItems.map((virtualItem, index) => {
-						const item = listItems[virtualItem.index]
+				<div style={{ height: totalGridHeight, width: totalGridWidth }}>
+					{virtualRows.map((virtualRow, index) => {
+						const item = gridItems[virtualRow.index]
 						return (
 							<div
 								key={item.id}
-								data-index={virtualItem.index}
-								ref={measureElement}
+								// data-index={virtualRow.index}
+								// ref={measureHeight}
 								style={{
 									padding: '6px 12px',
 									position: 'absolute',
 									top: 0,
-									transform: `translateY(${virtualItem.offsetTop}px)`
+									transform: `translateY(${virtualRow.offsetTop}px)`,
+									height: virtualRow.height
 								}}
 							>
-								{virtualItem.index} - {item.text}
+								{virtualColumns.map((virtualColumn, index) => {
+									const item =
+										gridItems[virtualRow.index].columns[
+											virtualColumn.index
+										]
+
+									return (
+										<div
+											key={item.id}
+											data-row-index={virtualRow.index}
+											data-column-index={
+												virtualColumn.index
+											}
+											ref={measureWidth}
+											style={{
+												position: 'absolute',
+												left: virtualColumn.offsetLeft,
+												whiteSpace: 'nowrap'
+											}}
+										>
+											{item.text}
+										</div>
+									)
+								})}
 							</div>
 						)
 					})}
