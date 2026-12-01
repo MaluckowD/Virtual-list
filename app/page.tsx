@@ -360,6 +360,33 @@ function useDynamicSizeGrid(props: UseDynamicSizeGridProps) {
 		calculateColumnWidths
 	])
 
+	const previousColumnsRef = useRef(allColumns)
+
+	useLayoutEffect(() => {
+		const previousColumns = previousColumnsRef.current
+		previousColumnsRef.current = allColumns
+
+		const element = getScrollElement()
+		if (!element) return
+
+		const previousByKey = new Map(
+			previousColumns.map((column) => [column.key, column])
+		)
+		const scrollLeft = element.scrollLeft
+		let delta = 0
+
+		for (const column of allColumns) {
+			const previous = previousByKey.get(column.key)
+			if (previous && previous.offsetLeft < scrollLeft) {
+				delta += column.width - previous.width
+			}
+		}
+
+		if (delta !== 0) {
+			element.scrollBy(delta, 0)
+		}
+	}, [allColumns, getScrollElement])
+
 	const latestData = useLatest({
 		rowSizeCache,
 		getRowKey,
@@ -469,14 +496,8 @@ function useDynamicSizeGrid(props: UseDynamicSizeGridProps) {
 				return
 			}
 
-			const {
-				columnSizeCache,
-				getColumnKey,
-				getScrollElement,
-				scrollLeft,
-				allColumns,
-				getRowKey
-			} = latestData.current
+			const { columnSizeCache, getColumnKey, getRowKey } =
+				latestData.current
 			const key = `${getRowKey(rowIndex)}-${getColumnKey(columnIndex)}`
 			const isResize = Boolean(entry)
 
@@ -493,16 +514,6 @@ function useDynamicSizeGrid(props: UseDynamicSizeGridProps) {
 			if (columnSizeCache[key] === width) {
 				return
 			}
-			const column = allColumns[columnIndex]
-			const delta = width - column.width
-
-			if (delta !== 0 && scrollLeft > column.offsetLeft) {
-				const element = getScrollElement()
-				if (element) {
-					element.scrollBy(delta, 0)
-				}
-			}
-
 			setColumnSizeCache((cache) => ({
 				...cache,
 				[key]: width
