@@ -593,22 +593,26 @@ const createItems = () => {
 const containerHeight = 600
 
 export default function Home() {
-	const [gridItems, setGridItems] = useState(createItems)
+	const [gridItems, setGridItems] = useState<ReturnType<typeof createItems>>(
+		[]
+	)
+
+	useEffect(() => {
+		setGridItems(createItems())
+	}, [])
 	const scrollRef = useRef<HTMLDivElement | null>(null)
 
 	const {
 		virtualRows,
 		totalGridHeight,
-		measureHeight,
 		measureWidth,
 		totalGridWidth,
 		virtualColumns
 	} = useDynamicSizeGrid({
-		rowsCount: gridSize,
+		rowsCount: gridItems.length,
 		columnsCount: gridSize,
 		rowHeight: useCallback(() => 30, []),
 		estimateColumnWidth: useCallback(() => 200, []),
-		// columnWidth: useCallback(() => 200, []),
 		getColumnKey: useCallback((index) => index, []),
 		getScrollElement: useCallback(() => scrollRef.current, []),
 		getRowKey: useCallback((index) => gridItems[index].id, [gridItems]),
