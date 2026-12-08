@@ -1,0 +1,3 @@
+export const DEFAULT_OVERSCAN_Y = 3
+export const DEFAULT_OVERSCAN_X = 1
+export const DEFAULT_SCROLLING_DELAY = 150

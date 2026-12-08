@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
 	turbopack: {
 		rules: {
 			'*.css': {
+				// Preserve Next.js CSS Modules processing for component styles.
+				condition: { not: { path: '*.module.css' } },
 				loaders: ['@tailwindcss/turbopack'],
 				as: '*.css'
 			}

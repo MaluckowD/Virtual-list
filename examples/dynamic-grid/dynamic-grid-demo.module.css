@@ -1,0 +1,51 @@
+.demo {
+	max-width: 1200px;
+	margin: 48px auto;
+	padding: 0 24px;
+}
+
+.description {
+	max-width: 720px;
+	line-height: 1.6;
+	opacity: 0.8;
+}
+
+.toolbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin: 24px 0 16px;
+}
+
+.button {
+	padding: 10px 16px;
+	border: 1px solid currentColor;
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.viewport {
+	height: 600px;
+	overflow: auto;
+	border: 1px solid #888;
+	border-radius: 8px;
+	position: relative;
+	overflow-anchor: none;
+}
+
+.row {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+
+.cell {
+	position: absolute;
+	top: 0;
+	line-height: 20px;
+	white-space: nowrap;
+	padding: 4px 12px;
+	box-sizing: border-box;
+	border-bottom: 1px solid #8884;
+}

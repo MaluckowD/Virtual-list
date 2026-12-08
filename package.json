@@ -6,11 +6,12 @@
 		"dev": "next dev",
 		"build": "next build",
 		"start": "next start",
-		"lint": "eslint --cache app/**/*.{ts,tsx}",
-		"prettify": "prettier --log-level warn --cache --write \"app/**/*.{ts,tsx,js,json,yml,scss}\"",
+		"lint": "eslint .",
+		"prettify": "prettier --write \"{app,lib,examples}/**/*.{ts,tsx,css}\"",
 		"lint-staged": "lint-staged",
 		"types": "tsc --noEmit",
-		"prepare": "husky"
+		"prepare": "husky",
+		"test": "node --test lib/virtual-grid/*.test.mjs"
 	},
 	"dependencies": {
 		"@faker-js/faker": "^10.6.0",
