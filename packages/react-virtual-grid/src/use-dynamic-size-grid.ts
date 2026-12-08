@@ -12,19 +12,22 @@ import {
 	DEFAULT_OVERSCAN_X,
 	DEFAULT_OVERSCAN_Y,
 	DEFAULT_SCROLLING_DELAY
-} from './constants'
-import { getCellKey } from './get-cell-key'
-import { getVisibleRange } from './get-visible-range'
-import { useLatest } from './use-latest'
-import { useScrollViewport } from './use-scroll-viewport'
-import { validateProps } from './validate-options'
+} from './constants.js'
+import { getCellKey } from './get-cell-key.js'
+import { getVisibleRange } from './get-visible-range.js'
+import { useLatest } from './use-latest.js'
+import { useGridScrollToIndex } from './use-grid-scroll-to-index.js'
+import { useInfiniteLoader } from './use-infinite-loader.js'
+import { usePinnedGrid } from './use-pinned-grid.js'
+import { useScrollViewport } from './use-scroll-viewport.js'
+import { validateProps } from './validate-options.js'
 
 import type {
 	Key,
 	UseDynamicSizeGridProps,
 	DynamicSizeGridRow,
 	DynamicSizeGridColumn
-} from './types'
+} from './types.js'
 
 export function useDynamicSizeGrid(props: UseDynamicSizeGridProps) {
 	validateProps(props)
@@ -42,6 +45,11 @@ export function useDynamicSizeGrid(props: UseDynamicSizeGridProps) {
 		estimateRowHeight,
 		estimateColumnWidth
 	} = props
+	const pinnedRowsCount = Math.min(props.pinnedRowsCount ?? 0, rowsCount)
+	const pinnedColumnsCount = Math.min(
+		props.pinnedColumnsCount ?? 0,
+		columnsCount
+	)
 
 	const { scrollTop, scrollLeft, isScrolling, gridHeight, gridWidth } =
 		useScrollViewport(getScrollElement, scrollingDelay)
@@ -439,8 +447,37 @@ export function useDynamicSizeGrid(props: UseDynamicSizeGridProps) {
 		[rowsResizeObserver, columnsResizeObserver]
 	)
 
-	return {
+	const pinned = usePinnedGrid(
+		allRows,
+		allColumns,
 		virtualRows,
+		virtualColumns,
+		pinnedRowsCount,
+		pinnedColumnsCount,
+		scrollTop,
+		scrollLeft
+	)
+	const scrollToIndex = useGridScrollToIndex({
+		getScrollElement,
+		rows: allRows,
+		columns: allColumns,
+		totalHeight: totalGridHeight,
+		totalWidth: totalGridWidth,
+		pinnedHeight: pinned.pinnedHeight,
+		pinnedWidth: pinned.pinnedWidth,
+		pinnedRowsCount,
+		pinnedColumnsCount
+	})
+	const loader = useInfiniteLoader(
+		props.infiniteScroll,
+		rowsCount,
+		scrollTop,
+		gridHeight,
+		totalGridHeight
+	)
+
+	return {
+		virtualRows: pinned.rows,
 		rowStartIndex,
 		rowEndIndex,
 		isScrolling,
@@ -449,10 +486,19 @@ export function useDynamicSizeGrid(props: UseDynamicSizeGridProps) {
 		allRows,
 		measureHeight,
 		measureWidth,
-		virtualColumns,
+		virtualColumns: pinned.columns,
 		columnStartIndex,
 		columnEndIndex,
 		totalGridWidth,
-		allColumns
+		allColumns,
+		gridWidth,
+		pinnedRowsCount,
+		pinnedColumnsCount,
+		pinnedHeight: pinned.pinnedHeight,
+		pinnedWidth: pinned.pinnedWidth,
+		getRowStyle: pinned.getRowStyle,
+		getColumnStyle: pinned.getColumnStyle,
+		scrollToIndex,
+		...loader
 	}
 }

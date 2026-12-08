@@ -1,4 +1,3 @@
-/** Returns inclusive indices; an empty range has endIndex === -1. */
 export function getVisibleRange(
 	ends: number[],
 	scrollOffset: number,

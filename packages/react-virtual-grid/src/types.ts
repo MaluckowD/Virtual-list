@@ -1,5 +1,19 @@
 export type Key = number | string
 
+export type ScrollAlignment = 'start' | 'center' | 'end' | 'auto'
+
+export interface ScrollToIndexOptions {
+	rowIndex?: number
+	columnIndex?: number
+	align?: ScrollAlignment
+}
+
+export interface InfiniteScrollOptions {
+	hasMore: boolean
+	loadMore: () => Promise<void>
+	threshold?: number
+}
+
 export interface UseDynamicSizeGridProps {
 	rowsCount: number
 	columnsCount: number
@@ -13,6 +27,9 @@ export interface UseDynamicSizeGridProps {
 	overscanX?: number
 	scrollingDelay?: number
 	getScrollElement: () => HTMLElement | null
+	pinnedRowsCount?: number
+	pinnedColumnsCount?: number
+	infiniteScroll?: InfiniteScrollOptions
 }
 
 export interface DynamicSizeGridRow {

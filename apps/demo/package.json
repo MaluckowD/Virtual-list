@@ -1,0 +1,19 @@
+{
+	"name": "@virtual-list/demo",
+	"version": "0.1.0",
+	"private": true,
+	"scripts": {
+		"dev": "next dev",
+		"build": "next build",
+		"start": "next start",
+		"typegen": "next typegen",
+		"types": "next typegen && tsc --noEmit"
+	},
+	"dependencies": {
+		"@faker-js/faker": "^10.6.0",
+		"next": "16.4.3",
+		"react": "19.3.0",
+		"react-dom": "19.3.0",
+		"@virtual-list/react-virtual-grid": "0.1.0"
+	}
+}

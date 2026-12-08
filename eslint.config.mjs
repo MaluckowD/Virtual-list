@@ -3,13 +3,28 @@ import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescrip
 import importX from 'eslint-plugin-import-x'
 
 export default [
-	{ ignores: ['.next/**', 'out/**', 'next-env.d.ts'] },
+	{
+		ignores: [
+			'**/.next/**',
+			'**/out/**',
+			'**/dist/**',
+			'**/node_modules/**',
+			'**/next-env.d.ts'
+		]
+	},
 	{
 		files: ['**/*.{ts,tsx}'],
 		languageOptions: { parser },
 		plugins: { 'import-x': importX },
 		settings: {
-			'import-x/resolver-next': [createTypeScriptImportResolver()]
+			'import-x/resolver-next': [
+				createTypeScriptImportResolver({
+					project: [
+						'apps/demo/tsconfig.json',
+						'packages/react-virtual-grid/tsconfig.json'
+					]
+				})
+			]
 		},
 		rules: {
 			'import-x/order': [

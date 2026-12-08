@@ -1,23 +1,24 @@
 {
-	"name": "virtual-list",
+	"name": "virtual-grid-workspace",
 	"version": "0.1.0",
 	"private": true,
+	"workspaces": [
+		"packages/*",
+		"apps/*"
+	],
 	"scripts": {
-		"dev": "next dev",
-		"build": "next build",
-		"start": "next start",
+		"dev": "npm run build:lib && npm run dev --workspace @virtual-list/demo --",
+		"dev:lib": "npm run dev --workspace @virtual-list/react-virtual-grid",
+		"build": "npm run build:lib && npm run build --workspace @virtual-list/demo",
+		"build:lib": "npm run build --workspace @virtual-list/react-virtual-grid",
+		"start": "npm run start --workspace @virtual-list/demo --",
 		"lint": "eslint .",
-		"prettify": "prettier --write \"{app,lib,examples}/**/*.{ts,tsx,css}\"",
+		"prettify": "prettier --write \"{apps,packages}/**/*.{ts,tsx,css,json}\" \"*.{json,mjs}\"",
 		"lint-staged": "lint-staged",
-		"types": "tsc --noEmit",
-		"prepare": "husky",
-		"test": "node --test lib/virtual-grid/*.test.mjs"
-	},
-	"dependencies": {
-		"@faker-js/faker": "^10.6.0",
-		"next": "16.4.3",
-		"react": "19.3.0",
-		"react-dom": "19.3.0"
+		"types": "npm run build:lib && npm run types --workspaces --if-present",
+		"pack:lib": "npm pack --workspace @virtual-list/react-virtual-grid --pack-destination .",
+		"postinstall": "npm run build:lib",
+		"prepare": "husky"
 	},
 	"devDependencies": {
 		"@tailwindcss/turbopack": "^4",

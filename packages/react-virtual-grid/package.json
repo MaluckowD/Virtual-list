@@ -1,0 +1,41 @@
+{
+	"name": "@virtual-list/react-virtual-grid",
+	"version": "0.1.0",
+	"description": "Headless React grid virtualization with dynamic sizes, pinned rows and columns, infinite loading and scroll-to-index.",
+	"type": "module",
+	"license": "MIT",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist",
+		"README.md",
+		"LICENSE"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"dev": "tsc -p tsconfig.build.json --watch",
+		"types": "tsc --noEmit",
+		"prepack": "npm run build"
+	},
+	"peerDependencies": {
+		"react": "^19.0.0"
+	},
+	"keywords": [
+		"react",
+		"virtualization",
+		"virtual-grid",
+		"infinite-scroll",
+		"headless"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
+}

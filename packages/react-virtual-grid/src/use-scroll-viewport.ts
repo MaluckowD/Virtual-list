@@ -19,7 +19,6 @@ export function useScrollViewport(
 		}
 
 		const updateSize = () => {
-			// Borders and scrollbars are not part of the visible scroll area.
 			setGridHeight(scrollElement.clientHeight)
 			setGridWidth(scrollElement.clientWidth)
 		}

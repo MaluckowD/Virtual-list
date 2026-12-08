@@ -40,10 +40,13 @@ jobs:
         run: npm run lint
 
       - name: Generate Next.js types
-        run: npx --no-install next typegen
+        run: npm run typegen --workspace @virtual-list/demo
 
       - name: Check types
         run: npm run types
 
       - name: Build
         run: npm run build
+
+      - name: Inspect package archive
+        run: npm pack --workspace @virtual-list/react-virtual-grid --dry-run
